@@ -19,6 +19,7 @@ export default function AuthView({ onAuthSuccess, onToast }) {
 
   // Forgot password state
   const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotNama, setForgotNama] = useState("");
   const [forgotNewPassword, setForgotNewPassword] = useState("");
 
   const renderPwHint = (value) => {
@@ -47,7 +48,7 @@ export default function AuthView({ onAuthSuccess, onToast }) {
       onToast(json.message);
       onAuthSuccess(json.user);
     } catch {
-      onToast("Gagal terhubung ke server backend (port 5000).");
+      onToast("Gagal terhubung ke server backend. Pastikan backend berjalan dan VITE_API_URL benar.");
     }
   };
 
@@ -85,7 +86,7 @@ export default function AuthView({ onAuthSuccess, onToast }) {
       const res = await fetch(`${API_AUTH}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: forgotEmail.trim(), newPassword: forgotNewPassword }),
+        body: JSON.stringify({ email: forgotEmail.trim(), nama: forgotNama.trim(), newPassword: forgotNewPassword }),
       });
       const json = await res.json();
       if (!json.success) {
@@ -95,6 +96,7 @@ export default function AuthView({ onAuthSuccess, onToast }) {
       onToast(json.message);
       setLoginEmail(forgotEmail.trim());
       setForgotEmail("");
+      setForgotNama("");
       setForgotNewPassword("");
       setView("login");
     } catch {
@@ -230,7 +232,7 @@ export default function AuthView({ onAuthSuccess, onToast }) {
             <h1>ParitKita</h1>
             <span className="sub">Kota Medan</span>
             <h2>Atur Ulang Password</h2>
-            <p className="auth-desc">Masukkan email terdaftar Anda untuk membuat password baru.</p>
+            <p className="auth-desc">Masukkan email dan nama lengkap yang terdaftar untuk membuat password baru.</p>
           </div>
 
           <div className="auth-field">
@@ -241,6 +243,18 @@ export default function AuthView({ onAuthSuccess, onToast }) {
               placeholder="nama@email.com"
               value={forgotEmail}
               onChange={(e) => setForgotEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="auth-field">
+            <label htmlFor="forgot-nama">Nama Lengkap Terdaftar</label>
+            <input
+              type="text"
+              id="forgot-nama"
+              placeholder="Sesuai nama saat mendaftar"
+              value={forgotNama}
+              onChange={(e) => setForgotNama(e.target.value)}
               required
             />
           </div>

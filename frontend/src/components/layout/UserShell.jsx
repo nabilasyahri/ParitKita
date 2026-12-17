@@ -3,12 +3,14 @@ import UserDashboard from "../UserDashboard";
 import ReportForm from "../ReportForm";
 import ReportDetail from "../ReportDetail";
 import HistoryTable from "../HistoryTable";
+import EducationView from "../EducationView";
 
 const NAV_TABS = [
   { id: "beranda", label: "Beranda & Peta" },
   { id: "lapor", label: "Buat Laporan" },
   { id: "detail", label: "Detail Laporan" },
   { id: "riwayat", label: "Riwayat" },
+  { id: "edukasi", label: "Edukasi" },
 ];
 
 export default function UserShell({
@@ -121,6 +123,8 @@ export default function UserShell({
         {activeTab === "riwayat" && (
           <HistoryTable laporanList={laporanList} onSelectReport={onSelectReport} />
         )}
+
+        {activeTab === "edukasi" && <EducationView onSwitchTab={onSwitchTab} />}
       </main>
     </div>
   );

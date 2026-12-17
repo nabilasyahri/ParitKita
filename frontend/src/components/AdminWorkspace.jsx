@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { API_LAPORAN } from "../services/api";
+import { API_LAPORAN, authHeaders, fotoSrc, notifySessionExpired } from "../services/api";
 import { getStatusClass } from "../utils/validators";
 
 const ADMIN_TABS = [
@@ -23,6 +23,8 @@ export default function AdminWorkspace({
   const [adminFilterStatus, setAdminFilterStatus] = useState("Semua");
   const [adminSearchQuery, setAdminSearchQuery] = useState("");
   const [updateNote, setUpdateNote] = useState("");
+  const [afterPhoto, setAfterPhoto] = useState(null);
+  const [photoInputKey, setPhotoInputKey] = useState(0);
 
   const total = laporanList.length;
   const baru = laporanList.filter((r) => r.tahap === 1).length;
@@ -52,7 +54,7 @@ export default function AdminWorkspace({
     if (!item) {
       return {
         indicator: "Tahap 1 / 4 • Menunggu Verifikasi",
-        label: "➡️ Lanjut ke Tahap Berikutnya",
+        label: "Lanjut ke Tahap Berikutnya",
         btnClass: "btn btn-primary btn-full",
         disabled: true,
       };
@@ -60,7 +62,7 @@ export default function AdminWorkspace({
     if (item.tahap === 1) {
       return {
         indicator: "Tahap 1 / 4 • Menunggu Verifikasi",
-        label: "➡️ Lanjut: Verifikasi & Tangani Lapangan",
+        label: "Lanjut: Verifikasi & Tangani Lapangan",
         btnClass: "btn btn-primary btn-full",
         disabled: false,
       };
@@ -68,7 +70,7 @@ export default function AdminWorkspace({
     if (item.tahap === 2) {
       return {
         indicator: "Tahap 2 / 4 • Sedang Ditangani",
-        label: "⬆️ Lanjut: Eskalasi ke Dinas PU",
+        label: "Lanjut: Eskalasi ke Dinas PU",
         btnClass: "btn btn-eskalasi btn-full",
         disabled: false,
       };
@@ -76,7 +78,7 @@ export default function AdminWorkspace({
     if (item.tahap === 3) {
       return {
         indicator: "Tahap 3 / 4 • Dieskalasi ke Dinas PU",
-        label: "✅ Lanjut: Tandai Kasus Selesai",
+        label: "Lanjut: Tandai Kasus Selesai",
         btnClass: "btn btn-done-green btn-full",
         disabled: false,
       };
@@ -96,15 +98,20 @@ export default function AdminWorkspace({
     try {
       const encodedId = encodeURIComponent(activeCase.id);
 
+      const formData = new FormData();
+      formData.append("catatan", updateNote.trim());
+      if (afterPhoto) formData.append("foto", afterPhoto);
+
       const res = await fetch(`${API_LAPORAN}/${encodedId}/admin-action`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          aksi: "next",
-          catatan: updateNote.trim(),
-        }),
+        headers: authHeaders(currentUser),
+        body: formData,
       });
 
+      if (res.status === 401) {
+        notifySessionExpired();
+        return;
+      }
       const json = await res.json();
 
       if (!res.ok || !json.success) {
@@ -114,6 +121,8 @@ export default function AdminWorkspace({
 
       onReportUpdated(json.data);
       setUpdateNote("");
+      setAfterPhoto(null);
+      setPhotoInputKey((k) => k + 1);
 
       onToast(`Kasus ${json.data.id} berhasil diperbarui.`);
     } catch {
@@ -244,7 +253,7 @@ export default function AdminWorkspace({
                     >
                       <td>
                         <div className="adm-case-cell">
-                          <img src={item.foto} alt={item.id} className="adm-case-thumb" />
+                          <img src={fotoSrc(item.foto)} alt={item.id} className="adm-case-thumb" />
                           <div>
                             <div className="mono-text" style={{ color: "#005A9C", fontWeight: 700 }}>{item.id}</div>
                             <small style={{ color: "#4a6282" }}>{item.tanggal}</small>
@@ -302,7 +311,7 @@ export default function AdminWorkspace({
             <img
               className="inspector-photo"
               src={
-                activeCase?.foto ||
+                fotoSrc(activeCase?.foto) ||
                 "https://images.unsplash.com/photo-1621451537084-482c73073a0f?auto=format&fit=crop&w=900&q=80"
               }
               alt="Bukti lapangan"
@@ -314,6 +323,10 @@ export default function AdminWorkspace({
               <div><small>Vote Belum Teratasi</small><strong>{activeCase ? `${activeCase.voteMasih} warga` : "-"}</strong></div>
               <div><small>Vote Sudah Teratasi</small><strong>{activeCase ? `${activeCase.voteSurut} warga` : "-"}</strong></div>
             </div>
+
+            {activeCase?.fotoSesudah && (
+              <img className="inspector-photo" src={fotoSrc(activeCase.fotoSesudah)} alt="Bukti setelah dibersihkan" />
+            )}
 
             <div className="inspector-desc-box">
               <strong>Deskripsi Kejadian:</strong>
@@ -338,6 +351,28 @@ export default function AdminWorkspace({
                 value={updateNote}
                 onChange={(e) => setUpdateNote(e.target.value)}
               />
+
+              {activeCase && activeCase.tahap >= 2 && activeCase.tahap < 4 && (
+                <div className="after-photo-field">
+                  <label htmlFor="adm-after-photo"><strong>Foto Bukti Setelah Dibersihkan (Opsional)</strong></label>
+                  <input
+                    key={photoInputKey}
+                    id="adm-after-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      if (f && (!["image/jpeg", "image/png", "image/webp"].includes(f.type) || f.size > 4 * 1024 * 1024)) {
+                        onToast("Foto harus JPG/PNG/WebP dan maksimal 4 MB.");
+                        e.target.value = "";
+                        setAfterPhoto(null);
+                        return;
+                      }
+                      setAfterPhoto(f);
+                    }}
+                  />
+                </div>
+              )}
 
               <button
                 type="button"

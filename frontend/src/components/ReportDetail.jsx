@@ -1,5 +1,5 @@
 import React from "react";
-import { API_LAPORAN } from "../services/api";
+import { API_LAPORAN, authHeaders, fotoSrc, notifySessionExpired } from "../services/api";
 import { getStatusClass } from "../utils/validators";
 
 export default function ReportDetail({
@@ -35,6 +35,8 @@ export default function ReportDetail({
     );
   }
 
+  const logOf = (tahap) => (report.riwayat || []).find((l) => l.tahap === tahap);
+  const isAnonim = String(report.pelapor).startsWith("Warga Anonim");
   const step2Done = report.tahap >= 2;
   const step3Done = report.tahap >= 3;
   const step4Done = report.tahap >= 4 || report.status === "Selesai";
@@ -45,9 +47,13 @@ export default function ReportDetail({
       const encodedId = encodeURIComponent(report.id);
       const res = await fetch(`${API_LAPORAN}/${encodedId}/vote`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: currentUser.id, tipe }),
+        headers: authHeaders(currentUser, { "Content-Type": "application/json" }),
+        body: JSON.stringify({ tipe }),
       });
+      if (res.status === 401) {
+        notifySessionExpired();
+        return;
+      }
       const json = await res.json();
       if (json.success) {
         onReportUpdated(json.data);
@@ -81,9 +87,15 @@ export default function ReportDetail({
       <div className="detail-grid">
         <div className="card">
           <div className="detail-photo-box">
-            <img src={report.foto} alt="Dokumentasi lapangan" />
-            <span className="photo-privacy-tag">Foto Terverifikasi &amp; Disensor</span>
+            <img src={fotoSrc(report.foto)} alt="Dokumentasi lapangan" />
           </div>
+
+          {report.fotoSesudah && (
+            <div className="detail-photo-box after-photo">
+              <img src={fotoSrc(report.fotoSesudah)} alt="Kondisi setelah dibersihkan" />
+              <span className="photo-privacy-tag after">Bukti setelah dibersihkan</span>
+            </div>
+          )}
 
           <div className="meta-strip">
             <div><small>Kecamatan</small><strong>{report.kecamatan}</strong></div>
@@ -124,24 +136,27 @@ export default function ReportDetail({
             <h3>Riwayat Tindak Lanjut</h3>
             <div className="timeline">
               <div className="timeline-step done">
-                <h4>1. Laporan Diterima &amp; Disensor</h4>
-                <div className="time">{report.waktu}</div>
-                <p>Identitas pelapor disamarkan dan area sensitif pada foto disensor otomatis sesuai UU PDP No. 27/2022.</p>
+                <h4>1. Laporan Diterima &amp; Menunggu Verifikasi</h4>
+                <div className="time">{logOf(1)?.waktu || report.waktu}</div>
+                <p>
+                  {isAnonim ? "Identitas pelapor disamarkan" : "Laporan diterima"}
+                  {report.koordinatDisamarkan ? " dan titik koordinat dikaburkan ±25 m" : ""} untuk menjaga privasi pelapor.
+                </p>
               </div>
               <div className={`timeline-step ${step3Done ? "done" : step2Done ? "active" : ""}`}>
                 <h4>2. Verifikasi &amp; Penanganan Lapangan</h4>
-                <div className="time">{step2Done ? "Diverifikasi Petugas Wilayah" : "Menunggu Verifikasi Admin"}</div>
-                <p>{step2Done ? "Petugas lapangan turun memeriksa dan membersihkan saluran drainase." : "Laporan masuk antrean verifikasi admin."}</p>
+                <div className="time">{logOf(2)?.waktu || (step2Done ? "Diverifikasi Petugas Wilayah" : "Menunggu Verifikasi Admin")}</div>
+                <p>{logOf(2)?.catatan || (step2Done ? "Petugas lapangan turun memeriksa dan membersihkan saluran drainase." : "Laporan masuk antrean verifikasi admin.")}</p>
               </div>
               <div className={`timeline-step ${step4Done ? "done" : step3Done ? "active" : ""}`}>
                 <h4>3. Eskalasi ke Dinas PU Kota Medan</h4>
-                <div className="time">{step3Done ? "Diteruskan ke Dinas SDABMBK / PU" : "Menunggu Tahap Eskalasi"}</div>
-                <p>{report.catatanAdmin || "Koordinasi lanjutan dengan instansi drainase tingkat kota."}</p>
+                <div className="time">{logOf(3)?.waktu || (step3Done ? "Diteruskan ke Dinas SDABMBK / PU" : "Menunggu Tahap Eskalasi")}</div>
+                <p>{logOf(3)?.catatan || (step3Done ? report.catatanAdmin : "Koordinasi lanjutan dengan instansi drainase tingkat kota.")}</p>
               </div>
               <div className={`timeline-step ${step4Done ? "done" : ""}`}>
                 <h4>4. Kasus Selesai</h4>
-                <div className="time">{step4Done ? "Aliran Drainase Kembali Normal" : "Menunggu Penyelesaian"}</div>
-                <p>{step4Done ? "Penanganan tuntas dan aliran parit kembali lancar." : "Menunggu penyelesaian akhir di lapangan."}</p>
+                <div className="time">{logOf(4)?.waktu || (step4Done ? "Aliran Drainase Kembali Normal" : "Menunggu Penyelesaian")}</div>
+                <p>{logOf(4)?.catatan || (step4Done ? "Penanganan tuntas dan aliran parit kembali lancar." : "Menunggu penyelesaian akhir di lapangan.")}</p>
               </div>
             </div>
           </div>
